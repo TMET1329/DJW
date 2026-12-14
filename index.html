@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Music Player</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Prompt', sans-serif;
+      background-color: #09090b;
+      color: #f4f4f5;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #18181b; }
+    ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #52525b; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-4 md:p-8 selection:bg-rose-500 selection:text-white">
+
+  <div class="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- ฝั่งซ้าย: เครื่องเล่น & ค้นหา/วางลิงก์ -->
+    <div class="lg:col-span-7 flex flex-col gap-5">
+      
+      <!-- ช่องค้นหา / วางลิงก์ YouTube -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-xl">
+        <div class="flex gap-2">
+          <input 
+            id="searchInput" 
+            type="text" 
+            placeholder="พิมพ์ชื่อเพลง, ศิลปิน หรือวางลิงก์ YouTube..." 
+            class="flex-1 bg-zinc-950 border border-zinc-800 focus:border-rose-500 rounded-xl px-4 py-3 text-sm outline-none transition"
+            onkeydown="if(event.key==='Enter') handleSearchOrUrl()"
+          />
+          <button 
+            onclick="handleSearchOrUrl()" 
+            id="actionBtn"
+            class="bg-rose-600 hover:bg-rose-500 active:scale-95 text-white font-medium px-5 py-3 rounded-xl text-sm transition cursor-pointer shrink-0">
+            ค้นหา / เพิ่ม
+          </button>
+        </div>
+
+        <!-- ผลการค้นหา -->
+        <div id="searchResultsContainer" class="hidden mt-4 pt-4 border-t border-zinc-800/80">
+          <div class="flex justify-between items-center mb-2">
+            <span id="searchStatus" class="text-xs text-zinc-400">ผลการค้นหา</span>
+            <button onclick="closeSearch()" class="text-xs text-zinc-500 hover:text-zinc-300">ปิด</button>
+          </div>
+          <div id="searchResults" class="max-h-60 overflow-y-auto space-y-2 pr-1"></div>
+        </div>
+      </div>
+
+      <!-- วิดีโอเพลเยอร์ -->
+      <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl overflow-hidden shadow-xl">
+        <div class="relative w-full aspect-video bg-black">
+          <div id="player"></div>
+          <div id="emptyOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-zinc-950/90 text-zinc-500 p-6 text-center">
+            <svg class="w-12 h-12 mb-3 text-zinc-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
+            </svg>
+            <p class="text-sm">ค้นหาเพลงหรือวางลิงก์ YouTube ด้านบนเพื่อเริ่มเล่น</p>
+          </div>
+        </div>
+
+        <!-- แถบควบคุมการเล่น -->
+        <div class="p-4 flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex items-center gap-2">
+                <span id="autoRadioBadge" class="hidden text-[10px] uppercase tracking-wider bg-rose-500/20 text-rose-400 border border-rose-500/30 px-2 py-0.5 rounded-full">Auto-Radio</span>
+                <h2 id="nowPlayingTitle" class="font-medium text-base truncate text-zinc-100">ยังไม่ได้เลือกเพลง</h2>
+              </div>
+              <p id="nowPlayingSub" class="text-xs text-zinc-400 mt-0.5 truncate">-</p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-zinc-800/80">
+            <div class="flex items-center gap-2">
+              <button onclick="prevTrack()" class="p-2.5 rounded-xl bg-zinc-800/70 hover:bg-zinc-800 text-zinc-300 transition" title="เพลงก่อนหน้า">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+              </button>
+              <button onclick="togglePlay()" id="playPauseBtn" class="p-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white transition" title="เล่น / หยุด">
+                <svg id="playIcon" class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="pauseIcon" class="w-5 h-5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              </button>
+              <button onclick="nextTrack(true)" class="p-2.5 rounded-xl bg-zinc-800/70 hover:bg-zinc-800 text-zinc-300 transition" title="เพลงถัดไป">
+                <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="toggleShuffle()" id="shuffleBtn" class="px-3 py-2 rounded-xl bg-zinc-800/60 hover:bg-zinc-800 text-xs text-zinc-400 transition">
+                สุ่มในคิว: ปิด
+              </button>
+              <button onclick="toggleAutoRadio()" id="autoRadioBtn" class="px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs text-rose-300 transition">
+                สุ่มแนวเดียวกัน: เปิด
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ฝั่งขวา: คิวเพลง -->
+    <div class="lg:col-span-5 bg-zinc-900/90 border border-zinc-800 rounded-2xl p-4 shadow-xl flex flex-col h-[540px]">
+      <div class="flex items-center justify-between pb-3 border-b border-zinc-800">
+        <div>
+          <span class="font-medium text-sm text-zinc-200">คิวเพลง</span>
+          <span id="queueCount" class="text-xs text-zinc-500 ml-1.5">(0)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="playSimilarNow()" class="text-xs bg-zinc-800 hover:bg-zinc-700 text-zinc-300 px-2.5 py-1.5 rounded-lg transition">
+            + สุ่มแนวเดียวกัน
+          </button>
+          <button onclick="clearQueue()" class="text-xs text-zinc-500 hover:text-rose-400 px-2 py-1.5 transition">
+            ล้างคิว
+          </button>
+        </div>
+      </div>
+
+      <div id="queueList" class="flex-1 overflow-y-auto py-2 space-y-1.5 pr-1"></div>
+    </div>
+
+  </div>
+
+  <!-- YouTube IFrame API -->
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script>
+    let player;
+    let isPlayerReady = false;
+    let queue = JSON.parse(localStorage.getItem('yt_music_queue') || '[]');
+    let currentIndex = parseInt(localStorage.getItem('yt_music_index') || '-1', 10);
+    let isShuffle = false;
+    let autoRadio = true;
+    let playedHistory = new Set(JSON.parse(localStorage.getItem('yt_played_history') || '[]'));
+    let lastSeedTitle = localStorage.getItem('yt_last_seed') || '';
+
+    const INVIDIOUS_INSTANCES = [
+      'https://inv.nadeko.net',
+      'https://invidious.nerdvpn.de',
+      'https://invidious.privacyredirect.com',
+      'https://yt.artemislena.eu'
+    ];
+
+    function onYouTubeIframeAPIReady() {
+      player = new YT.Player('player', {
+        height: '100%',
+        width: '100%',
+        playerVars: {
+          autoplay: 1,
+          controls: 1,
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1
+        },
+        events: {
+          onReady: () => {
+            isPlayerReady = true;
+            renderQueue();
+            if (queue.length > 0 && currentIndex >= 0 && queue[currentIndex]) {
+              loadTrack(currentIndex, false);
+            }
+          },
+          onStateChange: (e) => {
+            updatePlayIcon(e.data === YT.PlayerState.PLAYING);
+            if (e.data === YT.PlayerState.ENDED) {
+              nextTrack(false);
+            }
+          },
+          onError: () => {
+            setTimeout(() => nextTrack(false), 1000);
+          }
+        }
+      });
+    }
+
+    function extractVideoId(input) {
+      const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+      const match = input.match(regex);
+      return match ? match[1] : null;
+    }
+
+    async function handleSearchOrUrl() {
+      const input = document.getElementById('searchInput').value.trim();
+      if (!input) return;
+
+      const videoId = extractVideoId(input);
+      if (videoId) {
+        document.getElementById('searchInput').value = '';
+        await addByVideoId(videoId);
+      } else {
+        await searchYouTube(input);
+      }
+    }
+
+    async function addByVideoId(videoId, isAutoRadio = false) {
+      let title = `YouTube Video (${videoId})`;
+      let author = 'YouTube';
+      try {
+        const res = await fetch(`https://noembed.com/embed?url=https://www.youtube.com/watch?v=${videoId}`);
+        const data = await res.json();
+        if (data.title) title = data.title;
+        if (data.author_name) author = data.author_name;
+      } catch (e) {}
+
+      addToQueue({ id: videoId, title, author, isAutoRadio }, true);
+    }
+
+    async function searchYouTube(query) {
+      const container = document.getElementById('searchResultsContainer');
+      const list = document.getElementById('searchResults');
+      const status = document.getElementById('searchStatus');
+
+      container.classList.remove('hidden');
+      status.textContent = `กำลังค้นหา "${query}"...`;
+      list.innerHTML = '';
+
+      const results = await fetchSearchResults(query);
+      if (!results || results.length === 0) {
+        status.innerHTML = `ไม่พบผลลัพธ์จาก API — <a href="https://www.youtube.com/results?search_query=${encodeURIComponent(query)}" target="_blank" class="text-rose-400 underline">เปิดค้นหาบน YouTube แล้วคัดลอกลิงก์มาวาง</a>`;
+        return;
+      }
+
+      status.textContent = `ผลการค้นหา (${results.length})`;
+      list.innerHTML = results.map(item => `
+        <div class="flex items-center justify-between gap-3 bg-zinc-950/80 hover:bg-zinc-800/80 p-2 rounded-xl border border-zinc-800/60 transition">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="https://i.ytimg.com/vi/${item.id}/default.jpg" class="w-12 h-9 object-cover rounded-lg shrink-0 bg-zinc-800" />
+            <div class="min-w-0">
+              <p class="text-xs font-medium text-zinc-200 truncate">${escapeHtml(item.title)}</p>
+              <p class="text-[11px] text-zinc-500 truncate">${escapeHtml(item.author)}</p>
+            </div>
+          </div>
+          <button onclick='addToQueue(${JSON.stringify(item).replace(/'/g, "&#39;")}, true)' class="bg-rose-600 hover:bg-rose-500 text-white text-xs px-3 py-1.5 rounded-lg shrink-0 transition">
+            + เพิ่ม
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function fetchSearchResults(query) {
+      for (const base of INVIDIOUS_INSTANCES) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 4500);
+          const res = await fetch(`${base}/api/v1/search?q=${encodeURIComponent(query)}&type=video`, { signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (Array.isArray(data) && data.length > 0) {
+            return data.slice(0, 10).map(v => ({
+              id: v.videoId,
+              title: v.title,
+              author: v.author || 'YouTube'
+            }));
+          }
+        } catch (e) {}
+      }
+      return [];
+    }
+
+    function closeSearch() {
+      document.getElementById('searchResultsContainer').classList.add('hidden');
+    }
+
+    function addToQueue(track, autoPlayIfIdle = false) {
+      queue.push(track);
+      saveState();
+      renderQueue();
+      if (autoPlayIfIdle && (currentIndex === -1 || queue.length === 1)) {
+        loadTrack(queue.length - 1, true);
+      }
+    }
+
+    function loadTrack(index, autoplay = true) {
+      if (index < 0 || index >= queue.length) return;
+      currentIndex = index;
+      const track = queue[currentIndex];
+
+      playedHistory.add(track.id);
+      if (!track.isAutoRadio) {
+        lastSeedTitle = `${track.title} ${track.author}`;
+      }
+      saveState();
+
+      document.getElementById('emptyOverlay').classList.add('hidden');
+      document.getElementById('nowPlayingTitle').textContent = track.title;
+      document.getElementById('nowPlayingSub').textContent = track.author;
+
+      const badge = document.getElementById('autoRadioBadge');
+      if (track.isAutoRadio) badge.classList.remove('hidden');
+      else badge.classList.add('hidden');
+
+      renderQueue();
+
+      if (isPlayerReady && player) {
+        if (autoplay) player.loadVideoById(track.id);
+        else player.cueVideoById(track.id);
+      }
+    }
+
+    async function nextTrack(manual = false) {
+      if (queue.length === 0) {
+        if (autoRadio && lastSeedTitle) await playSimilarNow();
+        return;
+      }
+
+      if (isShuffle && queue.length > 1) {
+        let nextIdx;
+        do {
+          nextIdx = Math.floor(Math.random() * queue.length);
+        } while (nextIdx === currentIndex);
+        loadTrack(nextIdx, true);
+        return;
+      }
+
+      if (currentIndex + 1 < queue.length) {
+        loadTrack(currentIndex + 1, true);
+      } else if (autoRadio) {
+        await playSimilarNow();
+      }
+    }
+
+    function prevTrack() {
+      if (queue.length === 0) return;
+      const prevIdx = currentIndex - 1 >= 0 ? currentIndex - 1 : queue.length - 1;
+      loadTrack(prevIdx, true);
+    }
+
+    function togglePlay() {
+      if (!isPlayerReady || !player || currentIndex === -1) return;
+      const state = player.getPlayerState();
+      if (state === YT.PlayerState.PLAYING) player.pauseVideo();
+      else player.playVideo();
+    }
+
+    function updatePlayIcon(isPlaying) {
+      document.getElementById('playIcon').classList.toggle('hidden', isPlaying);
+      document.getElementById('pauseIcon').classList.toggle('hidden', !isPlaying);
+    }
+
+    function toggleShuffle() {
+      isShuffle = !isShuffle;
+      const btn = document.getElementById('shuffleBtn');
+      btn.textContent = `สุ่มในคิว: ${isShuffle ? 'เปิด' : 'ปิด'}`;
+      btn.className = isShuffle
+        ? 'px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs text-rose-300 transition'
+        : 'px-3 py-2 rounded-xl bg-zinc-800/60 hover:bg-zinc-800 text-xs text-zinc-400 transition';
+    }
+
+    function toggleAutoRadio() {
+      autoRadio = !autoRadio;
+      const btn = document.getElementById('autoRadioBtn');
+      btn.textContent = `สุ่มแนวเดียวกัน: ${autoRadio ? 'เปิด' : 'ปิด'}`;
+      btn.className = autoRadio
+        ? 'px-3 py-2 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs text-rose-300 transition'
+        : 'px-3 py-2 rounded-xl bg-zinc-800/60 hover:bg-zinc-800 text-xs text-zinc-400 transition';
+    }
+
+    async function playSimilarNow() {
+      const currentTrack = queue[currentIndex];
+      const baseSeed = currentTrack ? `${currentTrack.title} ${currentTrack.author}` : lastSeedTitle;
+      if (!baseSeed) return;
+
+      const cleanSeed = baseSeed
+        .replace(/\(.*?\)|\[.*?\]|official|music video|mv|lyrics|audio|4k|hd/gi, '')
+        .trim();
+
+      document.getElementById('nowPlayingSub').textContent = 'กำลังสุ่มหาเพลงแนวเดียวกัน...';
+
+      const queries = [
+        `${cleanSeed} mix`,
+        `${cleanSeed} เพลงคล้ายกัน`,
+        cleanSeed
+      ];
+
+      for (const q of queries) {
+        const results = await fetchSearchResults(q);
+        const candidates = results.filter(r => !playedHistory.has(r.id) && !queue.some(item => item.id === r.id));
+        if (candidates.length > 0) {
+          const picked = candidates[Math.floor(Math.random() * Math.min(candidates.length, 5))];
+          addToQueue({ ...picked, isAutoRadio: true }, false);
+          loadTrack(queue.length - 1, true);
+          return;
+        }
+      }
+
+      document.getElementById('nowPlayingSub').textContent = currentTrack ? currentTrack.author : '-';
+    }
+
+    function removeTrack(index, event) {
+      event.stopPropagation();
+      queue.splice(index, 1);
+      if (queue.length === 0) {
+        currentIndex = -1;
+        if (isPlayerReady && player) player.stopVideo();
+        document.getElementById('emptyOverlay').classList.remove('hidden');
+        document.getElementById('nowPlayingTitle').textContent = 'ยังไม่ได้เลือกเพลง';
+        document.getElementById('nowPlayingSub').textContent = '-';
+      } else if (index < currentIndex) {
+        currentIndex--;
+      } else if (index === currentIndex) {
+        loadTrack(Math.min(currentIndex, queue.length - 1), true);
+      }
+      saveState();
+      renderQueue();
+    }
+
+    function clearQueue() {
+      queue = [];
+      currentIndex = -1;
+      saveState();
+      renderQueue();
+      if (isPlayerReady && player) player.stopVideo();
+      document.getElementById('emptyOverlay').classList.remove('hidden');
+      document.getElementById('nowPlayingTitle').textContent = 'ยังไม่ได้เลือกเพลง';
+      document.getElementById('nowPlayingSub').textContent = '-';
+    }
+
+    function renderQueue() {
+      const list = document.getElementById('queueList');
+      document.getElementById('queueCount').textContent = `(${queue.length})`;
+
+      if (queue.length === 0) {
+        list.innerHTML = `<div class="h-full flex items-center justify-center text-xs text-zinc-600">ไม่มีเพลงในคิว</div>`;
+        return;
+      }
+
+      list.innerHTML = queue.map((track, idx) => {
+        const active = idx === currentIndex;
+        return `
+          <div onclick="loadTrack(${idx}, true)" class="group flex items-center justify-between gap-2.5 p-2 rounded-xl cursor-pointer transition ${active ? 'bg-rose-500/15 border border-rose-500/30' : 'hover:bg-zinc-800/60 border border-transparent'}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img src="https://i.ytimg.com/vi/${track.id}/default.jpg" class="w-11 h-8 object-cover rounded-lg shrink-0 bg-zinc-800" />
+              <div class="min-w-0">
+                <p class="text-xs font-medium truncate ${active ? 'text-rose-400' : 'text-zinc-200'}">${escapeHtml(track.title)}</p>
+                <p class="text-[11px] text-zinc-500 truncate">
+                  ${track.isAutoRadio ? '<span class="text-rose-400/80">[Auto]</span> ' : ''}${escapeHtml(track.author)}
+                </p>
+              </div>
+            </div>
+            <button onclick="removeTrack(${idx}, event)" class="opacity-0 group-hover:opacity-100 text-zinc-500 hover:text-rose-400 p-1.5 transition" title="ลบออกจากคิว">
+              ✕
+            </button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function saveState() {
+      localStorage.setItem('yt_music_queue', JSON.stringify(queue));
+      localStorage.setItem('yt_music_index', String(currentIndex));
+      localStorage.setItem('yt_played_history', JSON.stringify([...playedHistory].slice(-100)));
+      localStorage.setItem('yt_last_seed', lastSeedTitle);
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+  </script>
+</body>
+</html>
+
